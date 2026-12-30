@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>กีตาร์มือเปล่า</title>
+<meta name="claude:search" content="Air guitar in the browser, in Thai. The left hand signs a chord with its fingers, the right hand strums or picks six drawn strings, and a head tilt adds chord colours. It has a capo, tunings, palm mute, solo mode, drums and chord practice, and it can also be played by touch or keyboard. Looks like a spruce acoustic guitar on a cherry red page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600&family=Mitr:wght@400;500&display=swap">
+<style>
+:root{--bg:#3b0f14;--panel:#541a20;--line:#7d3138;--ink:#fff3e6;--soft:#eac9b8;--turq:#5fd6c4;--deep:#23080b;--spruce:#e6b97f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.55 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,.big{font-family:Mitr,Anuphan,Thonburi,sans-serif;font-weight:500;line-height:1.15;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--panel);border:0;border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button[aria-pressed=true],button.on{background:var(--turq);color:var(--deep)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--turq);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.play{height:calc(100dvh - 40px);min-height:330px;max-height:1000px;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:6px;padding-bottom:6px}
+.top{display:flex;align-items:center;gap:8px;padding:6px 12px 0}
+.top h1{font-size:19px;flex:1;white-space:nowrap}
+.seg{display:flex;background:var(--panel);border-radius:10px}
+.seg button{padding:0 11px;white-space:nowrap}
+#cam{background:var(--ink);color:var(--deep);white-space:nowrap}
+#stage{position:relative;overflow:hidden;background:#5a1c1f}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage video{object-fit:cover;transform:scaleX(-1);display:none}
+#stage.live video{display:block}
+#neck,#strum{position:absolute;top:0;bottom:0}
+#neck{left:0;width:56%;touch-action:pan-y}#strum{right:0;width:44%;touch-action:none;cursor:pointer}
+.solo #neck{touch-action:none}
+.flip #neck{left:auto;right:0}.flip #strum{right:auto;left:0}
+.hud{position:absolute;pointer-events:none;z-index:2}
+.hud button{pointer-events:auto}
+#name{left:12px;top:8px;padding:6px 14px 8px;background:#23080bd9;border-radius:12px;max-width:58%}
+#name .big{font-size:clamp(34px,9vmin,60px);display:block}
+#name small{font-size:14px;color:var(--soft);display:block}
+#capo{right:10px;top:8px;display:flex;align-items:center;background:#23080bd9;border-radius:12px}
+#capo button{background:none;font-size:24px;width:44px;padding:0}
+#capo span{white-space:pre-line;text-align:center;font-size:14px;line-height:1.2;width:58px}
+#tech{left:10px;bottom:8px;display:flex;gap:6px}
+#tech button{background:#23080bd9}#tech button.on{background:var(--turq)}
+#msg{left:50%;bottom:62px;transform:translateX(-50%);width:min(92%,440px);background:var(--ink);color:var(--deep);border-radius:12px;padding:10px 14px;font-size:15px;text-align:center}
+#msg:empty,#coach:empty{display:none}
+#coach{right:10px;top:62px;background:#23080bd9;border-radius:12px;padding:6px 12px;text-align:center;font-size:14px;line-height:1.3}
+#coach b{font:500 26px/1.1 Mitr,sans-serif;display:block;color:var(--turq)}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:0 8px}
+.row button{padding:0;font-size:15px}
+#roots button{min-height:62px;display:grid;place-items:center;align-content:center;font:500 18px/1 Mitr,sans-serif;gap:2px}
+#roots svg{width:30px;height:30px}
+@media(max-height:520px){.play{height:100dvh;gap:4px}.top{padding-top:3px}#roots button{min-height:44px;grid-auto-flow:column;gap:4px}#roots svg{width:24px;height:24px}#msg{bottom:56px}#name{padding:3px 12px 4px}#name .big{font-size:26px;line-height:1.1}#name small{font-size:13px;line-height:1.3}#coach{top:56px}#coach b{font-size:20px}}
+</style>
+<main id="app">
+<section class="play" aria-label="กีตาร์">
+  <div class="top">
+    <h1>กีตาร์มือเปล่า</h1>
+    <div class="seg" id="mode"><button data-v="chord">ตีคอร์ด</button><button data-v="solo">โซโล่</button></div>
+    <button id="cam">เปิดกล้อง</button>
+  </div>
+  <div id="stage">
+    <video id="video" playsinline muted></video>
+    <canvas id="cv"></canvas>
+    <div id="neck"></div><div id="strum" role="img" aria-label="สายกีตาร์ ลากนิ้วขึ้นลงเพื่อตี"></div>
+    <div class="hud" id="name"><span class="big" id="nm">C</span><small id="sub"></small></div>
+    <div class="hud" id="capo"><button data-d="-1" aria-label="ลดคาโป">−</button><span id="capoT"></span><button data-d="1" aria-label="เพิ่มคาโป">+</button></div>
+    <div class="hud" id="coach"></div>
+    <div class="hud" id="tech"><button id="pm" aria-pressed="false">อุดสาย</button><button id="dead" aria-pressed="false">ตีบอด</button></div>
+    <div class="hud" id="msg" role="status"></div>
+  </div>
+  <div class="row" id="roots"></div>
+  <div class="row" id="quals"></div>
+</section>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:22px 16px 48px}
+.wrap h2{font-size:26px;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 36px;margin-bottom:40px}
+.cols h3{font-size:19px;margin-bottom:8px}
+label.f{display:grid;grid-template-columns:9.5em 1fr;align-items:center;gap:10px;min-height:48px}
+input[type=range]{width:100%;accent-color:var(--turq);height:44px}
+select,input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
+input[type=checkbox]{width:24px;height:24px;accent-color:var(--turq)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.note{color:var(--soft);font-size:15px;margin:6px 0 0;max-width:62ch}
+.signs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,148px),1fr));gap:10px;margin-bottom:26px}
+@media(min-width:900px){#signs{grid-template-columns:repeat(7,minmax(0,1fr))}#mods{grid-template-columns:repeat(6,minmax(0,1fr))}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1180px){.cols{grid-template-columns:repeat(4,minmax(0,1fr))}label.f{grid-template-columns:7.5em 1fr}}
+.signs div{background:var(--panel);border-radius:14px;padding:12px;text-align:center}
+.signs svg{width:84px;height:84px}
+.signs b{font:500 24px/1.2 Mitr,sans-serif;display:block}
+.signs select{background:var(--bg);font-size:16px;margin-top:6px}
+.signs p{margin:4px 0 0;font-size:15px;color:var(--soft);line-height:1.4}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px 36px;margin:0;padding:0;list-style:none}
+.how b{display:block;color:var(--turq);font-weight:600}
+</style>
+<div class="wrap">
+  <h2>ท่ามือซ้ายเลือกคอร์ด</h2>
+  <div class="signs" id="signs"></div>
+  <div class="signs" id="mods"></div>
+  <h2>มือขวาเล่นสาย</h2>
+  <ul class="how">
+    <li><b>ตีลงและตีขึ้น</b>ทำมือเหมือนถือปิ๊ก ปัดผ่านสายในวงโพรงเสียง ปัดเร็วเสียงดัง ปัดช้าเสียงเบา</li>
+    <li><b>เกี่ยวทีละสาย</b>ขยับสั้น ๆ ผ่านสายเดียว สายที่ผ่านเท่านั้นที่ดัง</li>
+    <li><b>อุดสาย</b>กำมือขวาแล้วปัด เสียงจะทึบและสั้น</li>
+    <li><b>ตีบอด</b>กำมือซ้ายแล้วปัด ได้เสียง “ชั่ก” ถ้ากำเฉย ๆ จะหยุดเสียงที่ค้างอยู่</li>
+    <li><b>โซโล่</b>เลื่อนมือซ้ายไปตามคอเพื่อหาช่อง ชู 1, 2 หรือ 3 นิ้วเลือกโน้ตถัดไป เอียงมือเพื่อดันสาย เปลี่ยนนิ้วโดยไม่ดีดคือแฮมเมอร์ออน</li>
+    <li><b>คีย์บอร์ด</b>A–G เลือกคอร์ด, 1–9 เลือกชนิด, # หรือ S เติมชาร์ป, ลูกศรลงและขึ้นคือตี, M คืออุดสาย</li>
+  </ul>
+  <div style="height:36px"></div>
+  <h2>ปรับกีตาร์</h2>
+  <div class="cols">
+    <section><h3>เสียง</h3>
+      <div class="btns" id="tone"><button data-v="steel">สายเหล็ก</button><button data-v="nylon">สายไนลอน</button><button data-v="clean">ไฟฟ้า</button><button data-v="drive">เสียงแตก</button></div>
+      <label class="f">ตั้งสาย<select id="tuning"><option value="std">มาตรฐาน E A D G B E</option><option value="half">ลดครึ่งเสียง</option><option value="full">ลดหนึ่งเสียง</option><option value="drop">Drop D</option></select></label>
+      <label class="f">ความดัง<input type="range" id="vol" min="0" max="1" step="0.01"></label>
+      <label class="f">เสียงก้องห้อง<input type="range" id="rev" min="0" max="0.7" step="0.01"></label>
+    </section>
+    <section><h3>กลองและจังหวะ</h3>
+      <div class="btns"><button id="drum" aria-pressed="false">เริ่มกลอง</button></div>
+      <label class="f">แบบ<select id="beat"><option value="pop">ป๊อป 4/4</option><option value="ballad">ช้า 4/4</option><option value="waltz">วอลซ์ 3/4</option><option value="click">เคาะอย่างเดียว</option></select></label>
+      <label class="f"><span>ความเร็ว <b id="bpmT"></b></span><input type="range" id="bpm" min="50" max="180" step="1"></label>
+    </section>
+    <section><h3>ฝึกเปลี่ยนคอร์ด</h3>
+      <div class="btns" id="prog"></div>
+      <label class="f">พิมพ์เอง<input type="text" id="progT" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+      <div class="btns"><button id="coachB" aria-pressed="false">เริ่มฝึก</button></div>
+      <p class="note">ตีคอร์ดที่ขึ้นบนจอให้ถูก 4 ครั้ง แล้วจะเลื่อนไปคอร์ดถัดไป</p>
+    </section>
+    <section><h3>กล้องและมือ</h3>
+      <label class="f">ความสูงของสาย<input type="range" id="sy" min="0.3" max="0.75" step="0.01"></label>
+      <label class="f">ระยะห่างสาย<input type="range" id="sg" min="0.02" max="0.075" step="0.001"></label>
+      <label class="f">องศาเอียงมือ<input type="range" id="tilt" min="12" max="40" step="1"></label>
+      <label class="f">ชดเชยเสียงช้า<input type="range" id="lead" min="0" max="80" step="5"></label>
+      <label class="f">ใช้การเอียงหัว<input type="checkbox" id="face"></label>
+      <label class="f">ถนัดซ้าย<input type="checkbox" id="lefty"></label>
+      <div class="btns"><button id="zero">จำท่ามือตรงของผม</button></div>
+      <p class="note">ถ้าโปรแกรมชอบคิดว่ามือเอียง กดปุ่มนี้แล้วชูมือซ้ายตรง ๆ ค้างไว้ 3 วินาที ภาพจากกล้องประมวลผลในเครื่องนี้เท่านั้น ไม่ได้ส่งไปไหน</p>
+    </section>
+  </div>
+</div>
+</main>
+
+<script>
+{
+'use strict';
+const $=i=>document.getElementById(i), clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), HAND_JS='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const HAND_MODELS=['https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task','https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task'];
+const FACE_MODEL='https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite';
+
+/* ---------- ทฤษฎีดนตรี ---------- */
+const NOTE=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const ROOT={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const QUAL={maj:['',[0,4,7]],m:['m',[0,3,7]],7:['7',[0,4,7,10]],maj7:['maj7',[0,4,7,11]],m7:['m7',[0,3,7,10]],sus4:['sus4',[0,5,7]],add9:['add9',[0,2,4,7]],dim:['dim',[0,3,6]],sus2:['sus2',[0,2,7]]};
+const QL=['maj','m','7','maj7','m7','sus4','add9','dim','sus2'];
+// มือซ้าย [ตรง, เอียงออก, เอียงเข้า] คูณกับหัว [ตรง, เอียงขวา, เอียงซ้าย]
+const COLOR=[['maj','m','7'],['maj7','m7','sus4'],['add9','dim','sus2']];
+const OPEN={C:'x32010',C7:'x32310',Cmaj7:'x32000',Cadd9:'x32030',Csus4:'x33011',D:'xx0232',Dm:'xx0231',D7:'xx0212',Dmaj7:'xx0222',Dm7:'xx0211',Dsus4:'xx0233',Dsus2:'xx0230',Ddim:'xx0131',Fmaj7:'xx3210',G:'320003',G7:'320001',Gmaj7:'320002',Gsus4:'330013',Gadd9:'300203',B7:'x21202'};
+const ESH={maj:'022100',m:'022000',7:'020100',maj7:'021100',m7:'020000',sus4:'022200',sus2:'024400',add9:'022102',dim:'0120xx'};
+const ASH={maj:'x02220',m:'x02210',7:'x02020',maj7:'x02120',m7:'x02010',sus4:'x02230',sus2:'x02200',add9:'x02420',dim:'x0121x'};
+const TUN={std:[40,45,50,55,59,64],half:[39,44,49,54,58,63],full:[38,43,48,53,57,62],drop:[38,45,50,55,59,64]};
+const parse=(s,b=0)=>[...s].map(c=>c==='x'?-1:+c+b);
+function shape(pc,q,tuning='std'){
+  const nm=NOTE[pc]+QUAL[q][0]; let f,barre=0;
+  if(OPEN[nm]) f=parse(OPEN[nm]);
+  else{const e=(pc+8)%12,a=(pc+3)%12; barre=Math.min(e,a); f=parse(e<a?ESH[q]:ASH[q],barre)}
+  if(tuning==='drop'){ // สาย 6 หย่อนลงหนึ่งเสียง ต้องเลื่อนนิ้วขึ้น 2 ช่อง
+    if(pc===2&&OPEN[nm]){f[0]=0;if(q!=='dim')f[1]=0}
+    else if(f[0]>=0) f[0]+=2;
+  }
+  return {f,barre};
+}
+const SCALE={pm:['เพนทาไมเนอร์',[0,3,5,7,10]],pM:['เพนทาเมเจอร์',[0,2,4,7,9]],bl:['บลูส์',[0,3,5,6,7,10]],M:['เมเจอร์',[0,2,4,5,7,9,11]],m:['ไมเนอร์',[0,2,3,5,7,8,10]]};
+
+/* ---------- ท่ามือ (โป้ง ชี้ กลาง นาง ก้อย) ---------- */
+const SIGN={'01000':'ชี้','01100':'ชี้ กลาง','01110':'สามนิ้ว','01111':'สี่นิ้ว','11111':'แบมือ','10001':'โป้ง ก้อย','11000':'โป้ง ชี้','01001':'ชี้ ก้อย','10000':'โป้ง','00001':'ก้อย','11100':'โป้ง ชี้ กลาง'};
+function handSVG(b,rot=0){
+  const F=[[1,31,46,18,9],[2,40,44,13,9],[3,49,44,15,9],[4,58,47,22,8]]; let s='';
+  // มองแบบกระจก: มือซ้ายหันฝ่ามือเข้ากล้อง นิ้วโป้งอยู่ขวา
+  for(const [i,x,y,t,w] of F){const mx=100-x-10; s+=`<path d="M${mx} ${y+14}V${b[i]==='1'?t:y-1}" stroke-width="${w}"/>`}
+  s+=b[0]==='1'?'<path d="M66 68L84 46" stroke-width="10"/>':'<path d="M64 70L50 60" stroke-width="9" opacity=".55"/>';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(${rot} 50 90)" stroke="currentColor" fill="none" stroke-linecap="round"><rect x="33" y="49" width="35" height="34" rx="11" fill="currentColor" stroke="none"/><path d="M50 78V94" stroke-width="19" stroke-linecap="butt"/>${s}</g></svg>`;
+}
+
+/* ---------- ค่าที่จำไว้ ---------- */
+const S={root:'C',sharp:false,q:'maj',capo:0,tuning:'std',tone:'steel',vol:.85,rev:.22,bpm:88,beat:'pop',sy:.52,sg:.045,tilt:22,lead:25,face:true,lefty:false,mode:'chord',key:9,scale:'pm',zero:0,prog:'C G Am F',map:{C:'01110',D:'01100',E:'11111',F:'10001',G:'01000',A:'01111',B:'11000'}};
+const KEY='air-guitar-1';
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in S)if(k in o&&typeof o[k]===typeof S[k])S[k]=o[k]}catch{}
+S.mode='chord';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const L={pm:false,dead:false,handPm:false,handDead:false,pos:0,n:1,bend:0,last:-1,lastT:0,amp:[0,0,0,0,0,0],hands:null,pick:null,cam:false};
+const pc=()=>(ROOT[S.root]+(S.sharp?1:0))%12;
+let cur=shape(pc(),S.q,S.tuning);
+const isDead=()=>L.dead||L.handDead, isPm=()=>L.pm||L.handPm;
+
+/* ---------- เสียง ---------- */
+let ac=null,bus={},wet,master; const cache=new Map(), voice=[];
+const TONE={steel:{s:.28,t:5.2,b:.62,p:.13},nylon:{s:.5,t:2.6,b:.25,p:.22},clean:{s:.36,t:6.5,b:.42,p:.1},drive:{s:.4,t:8,b:.5,p:.08}};
+function ks(sr,midi,o,kind){ // สายจำลองแบบ Karplus-Strong
+  const freq=440*2**((midi-69)/12), short=kind==='dead', t60=short?.045:kind==='pm'?.42:o.t*(1.25-clamp((midi-40)/60,0,.8)), dur=short?.16:kind==='pm'?.8:Math.min(4.5,t60);
+  const s=short?.5:kind==='pm'?.5:o.s, P=sr/freq-s; let D=Math.floor(P); let fr=P-D; if(fr<.2){fr+=1;D--}
+  const C=(1-fr)/(1+fr), rho=10**(-3/(freq*t60)), n=Math.floor(sr*dur), out=new Float32Array(n), ln=new Float32Array(D);
+  let a=0,b=0; const k=short?.35:kind==='pm'?.16:o.b, pk=Math.max(1,Math.round(D*o.p)), ex=new Float32Array(D);
+  for(let i=0;i<D;i++){a+=k*((Math.random()*2-1)-a);b+=k*(a-b);ex[i]=b}
+  let mean=0,pkv=0; for(let i=0;i<D;i++){ln[i]=ex[i]-ex[(i-pk+D)%D]*.9;mean+=ln[i]} mean/=D;
+  for(let i=0;i<D;i++){ln[i]-=mean;pkv=Math.max(pkv,Math.abs(ln[i]))} for(let i=0;i<D;i++)ln[i]/=pkv||1;
+  let x1=0,ax=0,ay=0;
+  for(let i=0,j=0;i<n;i++){const x=ln[j]; out[i]=x; const f=rho*((1-s)*x+s*x1); x1=x; const y=C*f+ax-C*ay; ax=f; ay=y; ln[j]=y; if(++j===D)j=0}
+  const fade=Math.floor(sr*(short?.05:.12)); for(let i=0;i<fade;i++)out[n-1-i]*=i/fade;
+  return out;
+}
+function buf(midi,kind){
+  const k=S.tone+midi+kind; let b=cache.get(k); if(b)return b;
+  const d=ks(ac.sampleRate,midi,TONE[S.tone],kind); b=ac.createBuffer(1,d.length,ac.sampleRate); b.getChannelData(0).set(d);
+  if(cache.size>90)cache.delete(cache.keys().next().value); cache.set(k,b); return b;
+}
+const node=(t,o)=>{const f=ac.createBiquadFilter();f.type=t;f.frequency.value=o[0];if(o[1]!=null)f.gain.value=o[1];if(o[2])f.Q.value=o[2];return f};
+const chain=(...a)=>{a.reduce((p,c)=>(p.connect(c),c));return a[0]};
+function audio(){
+  if(ac){if(ac.state!=='running')ac.resume();return}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+  ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  master=ac.createGain(); master.gain.value=S.vol; const cp=ac.createDynamicsCompressor(); cp.threshold.value=-14; cp.ratio.value=5; cp.attack.value=.004; chain(master,cp,ac.destination);
+  const con=ac.createConvolver(), ir=ac.createBuffer(2,ac.sampleRate*1.6,ac.sampleRate);
+  for(let c=0;c<2;c++){const d=ir.getChannelData(c);let l=0;for(let i=0;i<d.length;i++){const t=i/d.length;l+=(.5-.42*t)*((Math.random()*2-1)-l);d[i]=l*(1-t)**3.2}}
+  con.buffer=ir; wet=ac.createGain(); wet.gain.value=S.rev; chain(wet,con,master);
+  const out=g=>{const x=ac.createGain();x.gain.value=g;x.connect(master);x.connect(wet);return x};
+  bus.steel=chain(ac.createGain(),node('peaking',[105,5,1.4]),node('peaking',[210,3,1.6]),node('highshelf',[5200,-3]),out(.5));
+  bus.nylon=chain(ac.createGain(),node('peaking',[98,6,1.3]),node('peaking',[240,3,1.3]),node('lowpass',[4200]),out(.62));
+  bus.clean=chain(ac.createGain(),node('highpass',[80]),node('peaking',[900,3,.8]),node('lowpass',[5200]),out(.55));
+  const ws=ac.createWaveShaper(), cv=new Float32Array(2048); for(let i=0;i<2048;i++){const x=i/1024-1;cv[i]=Math.tanh(x*7)*.9+.05*Math.tanh(x*x*4)} ws.curve=cv; ws.oversample='2x';
+  bus.drive=chain(ac.createGain(),node('highpass',[110]),ws,node('peaking',[750,4,.7]),node('lowpass',[3400]),node('highpass',[70]),out(.2));
+  ac.resume(); warm();
+}
+const midiOf=(i,f)=>TUN[S.tuning][i]+S.capo+f;
+function warm(){if(!ac||S.mode!=='chord')return;cur.f.forEach((f,i)=>{if(f>=0)buf(midiOf(i,f),'')})}
+function hush(i,at,tc=.012){const v=voice[i];if(!v)return;v.g.gain.setTargetAtTime(0,at,tc);try{v.src.stop(at+tc*8)}catch{}voice[i]=null}
+const log=[]; // ใช้ตรวจตอนทดสอบ
+function pluck(i,midi,vel,off=0,kind=''){
+  log.push({i,midi,vel,off,kind}); if(log.length>200)log.shift();
+  L.amp[i]=Math.max(L.amp[i],vel*(kind?.35:1)); if(!ac)return;
+  const at=ac.currentTime+off; hush(i,at,.006);
+  const src=ac.createBufferSource(), g=ac.createGain(), lp=node('lowpass',[kind?1400+vel*1800:700+vel**1.4*10000]);
+  src.buffer=buf(midi,kind); g.gain.value=vel*(kind==='dead'?.55:1); chain(src,lp,g,bus[S.tone]); src.start(at);
+  const v={src,g,midi,at}; voice[i]=v; src.onended=()=>{g.disconnect();if(voice[i]===v)voice[i]=null};
+}
+function retune(i,midi,tc=.012){const v=voice[i];if(v)v.src.playbackRate.setTargetAtTime(2**((midi-v.midi)/12),ac.currentTime,tc)}
+function stopAll(){if(ac)for(let i=0;i<6;i++)hush(i,ac.currentTime,.03)}
+
+/* ---------- การเล่น ---------- */
+const relScale=()=>SCALE[S.scale][1];
+function soloFret(i,pos=L.pos,n=L.n){ // โน้ตตัวที่ n ในสเกล นับจากช่องที่มืออยู่
+  const base=TUN[S.tuning][i]; let c=0;
+  for(let f=Math.max(0,pos);f<pos+14;f++)if(relScale().includes(((base+f-S.key)%12+12)%12)&&++c===n)return f;
+  return pos;
+}
+let strums=0,strumT=0;
+function cross(i,down,vel,off){
+  const kind=isDead()?'dead':isPm()?'pm':'';
+  if(S.mode==='solo'){L.last=i;L.lastT=performance.now();const m=midiOf(i,soloFret(i));pluck(i,m,vel,off,kind);if(L.bend)retune(i,m+L.bend);return}
+  const f=cur.f[i]; if(f<0&&!kind)return;
+  pluck(i,midiOf(i,Math.max(0,f)),down?vel:vel*(i<2?.6:.88),off,kind);
+  const t=performance.now(); if(t-strumT>170&&kind!=='dead'){strumT=t;coachHit()}
+}
+const strY=i=>(S.sy+(i-2.5)*S.sg*(H>W*1.1?1.05:1.25))*H;
+class Strummer{ // แปลงการเคลื่อนที่เป็นการดีดทีละสาย
+  constructor(){this.t=null}
+  lift(){this.t=null}
+  feed(y,t){
+    const gap=strY(1)-strY(0), h=gap*.2;
+    if(this.t===null||t-this.t>260){this.side=[0,1,2,3,4,5].map(i=>y>strY(i));this.y=y;this.t=t;return}
+    const dt=Math.max(1,t-this.t), dy=y-this.y, hit=[];
+    for(let i=0;i<6;i++){const s=strY(i);
+      if(!this.side[i]&&y>s+h){this.side[i]=true;hit.push([i,true])}
+      else if(this.side[i]&&y<s-h){this.side[i]=false;hit.push([i,false])}}
+    const sp=Math.abs(dy)/H/(dt/1000), vel=clamp(.24+sp*.23,.24,1);
+    hit.sort((a,b)=>dy>0?a[0]-b[0]:b[0]-a[0]);
+    const span=Math.min(dt,42)/1000; let first=null,n=0;
+    for(const [i,d] of hit){let o=clamp(Math.abs(strY(i)-this.y)/(Math.abs(dy)||1),0,1)*span;if(first===null)first=o;cross(i,d,clamp(vel*(.93+Math.random()*.14),0,1),Math.max(o-first,n++*.0055))}
+    this.y=y;this.t=t;
+  }
+}
+function setChord(o){
+  Object.assign(S,o); cur=shape(pc(),S.q,S.tuning); warm(); paint(); save();
+}
+function setSolo(pos,n,bend){
+  const ch=pos!==L.pos||n!==L.n; L.pos=pos;L.n=n;L.bend=bend;
+  if(L.last>=0&&voice[L.last])retune(L.last,midiOf(L.last,soloFret(L.last))+bend,ch?.006:.02);
+  if(ch)paint();
+}
+/* ---------- อ่านมือ ---------- */
+const V=(a,b)=>[a.x-b.x,a.y-b.y,(a.z||0)-(b.z||0)], len=v=>Math.hypot(...v);
+const ang=(a,b,c)=>{const p=V(a,b),q=V(c,b);return Math.acos(clamp((p[0]*q[0]+p[1]*q[1]+p[2]*q[2])/(len(p)*len(q)||1),-1,1))*57.3};
+const ext={}; // จำสถานะเดิมกันนิ้วสั่น
+function fingers(w,id){
+  const p=ext[id]||(ext[id]=[0,0,0,0,0]), palm=len(V(w[5],w[17]))||1;
+  const th=len(V(w[4],w[9]))/palm, straight=ang(w[2],w[3],w[4]); p[0]=th>(p[0]?1.02:1.18)&&straight>135?1:0;
+  [[5,6,8],[9,10,12],[13,14,16],[17,18,20]].forEach(([m,j,t],k)=>{const a=ang(w[m],w[j],w[t]);p[k+1]=a>(p[k+1]?128:142)&&len(V(w[t],w[0]))>len(V(w[j],w[0]))?1:0});
+  return p.join('');
+}
+const G={sign:'',cand:'',n:0,tilt:0,sharp:false,head:0,zeroAt:0,zs:[]}, camStrum=new Strummer();
+let prevPick=null,seenL=0,seenR=0;
+function onHands(hs,t){ // hs: [{s:จุดบนจอ, w:จุดสามมิติ}]
+  hs.sort((a,b)=>a.s[9].x-b.s[9].x); if(S.lefty)hs.reverse();
+  let left=null,right=null;
+  if(hs.length>1){left=hs[0];right=hs[hs.length-1]} else if(hs.length){const onL=hs[0].s[9].x<W/2; if(onL!==S.lefty)left=hs[0];else right=hs[0]}
+  L.hands=[left,right];
+  if(left){seenL=t;chordHand(left,t)}
+  if(right){seenR=t;const b=fingers(right.w,'r');L.handPm=b.slice(1)==='0000'&&len(V(right.w[8],right.w[5]))<len(V(right.w[5],right.w[17]))*.75;
+    const a=right.s, x=(a[4].x+a[8].x)/2, y=(a[4].y+a[8].y)/2; let py=y;
+    if(prevPick&&t-prevPick.t<120&&Math.abs(y-prevPick.y)>(strY(1)-strY(0))*.4)py+=clamp((y-prevPick.y)/(t-prevPick.t)*S.lead,-H*.12,H*.12);
+    prevPick={y,t}; L.pick={x,y}; camStrum.feed(py,t);
+  } else if(t-seenR>260){L.pick=null;L.handPm=false;camStrum.lift()}
+  if(!left&&t-seenL>400&&L.handDead){L.handDead=false;paint()}
+}
+function chordHand(h,t){
+  const b=fingers(h.w,'l'), a=h.s, d=S.lefty?-1:1, roll=Math.atan2(a[9].x-a[0].x,a[0].y-a[9].y)*57.3*d;
+  if(G.zeroAt){G.zs.push(roll);if(t>G.zeroAt){const z=G.zs.slice(-20).sort((x,y)=>x-y);S.zero=clamp(z[z.length>>1],-35,35);G.zeroAt=0;G.zs=[];save();say('จำท่ามือตรงแล้ว',2500)}}
+  const r=roll-S.zero, th=S.tilt;
+  if(b===G.cand)G.n++;else{G.cand=b;G.n=1}
+  const stable=G.n>=3;
+  if(S.mode==='solo'){
+    if(stable){const mute=b.slice(1)==='0000';if(mute&&!L.handDead)stopAll();L.handDead=mute}
+    const n=stable?clamp([...b.slice(1)].filter(c=>c==='1').length,1,3):L.n, raw=fretAt(a[9].x)-S.capo;
+    const pos=Math.abs(raw-L.pos-.5)>.8?clamp(Math.floor(raw),0,14-S.capo):L.pos, over=Math.abs(r)-10;
+    setSolo(pos,n,over>0?clamp(over/12,0,2):0); return;
+  }
+  G.tilt=r<-(G.tilt===1?th*.7:th)?1:r>(G.tilt===2?th*.7:th)?2:0;
+  const py=(a[0].y+a[9].y)/2/H; G.sharp=py<(G.sharp?.36:.31);
+  if(!stable)return;
+  if(b==='00000'){if(!L.handDead){L.handDead=true;stopAll();paint()}return}
+  if(L.handDead){L.handDead=false;paint()}
+  const root=Object.keys(S.map).find(k=>S.map[k]===b); if(!root)return;
+  const q=COLOR[S.face?G.head:0][G.tilt];
+  if(root!==S.root||q!==S.q||G.sharp!==S.sharp)setChord({root,q,sharp:G.sharp});
+}
+function onFace(kp){ // เส้นตาเอียง = หัวเอียง
+  let [r,l]=kp; const dx=(r.x-l.x)*video.videoWidth, dy=(r.y-l.y)*video.videoHeight; // ภาพกระจก
+  const a=Math.atan2(dy*Math.sign(dx||1),Math.abs(dx))*57.3*-1; // บวก = เอียงไปทางขวาของจอ
+  G.head=a>(G.head===1?9:14)?1:a<-(G.head===2?9:14)?2:0;
+}
+
+/* ---------- กล้อง ---------- */
+const video=$('video'); let W=300,H=300,hand=null,face=null,stream=null,frame=0,msgT;
+function say(m,ms){clearTimeout(msgT);$('msg').textContent=m;if(ms)msgT=setTimeout(()=>$('msg').textContent='',ms)}
+async function loadModels(){
+  const V=await import(HAND_JS+'/vision_bundle.mjs'), fs=await V.FilesetResolver.forVisionTasks(HAND_JS+'/wasm');
+  let err; for(const delegate of ['GPU','CPU'])for(const m of HAND_MODELS)if(!hand)try{hand=await V.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:m,delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.45,minTrackingConfidence:.4})}catch(e){err=e}
+  if(!hand)throw err;
+  try{face=await V.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:FACE_MODEL,delegate:'CPU'},runningMode:'VIDEO'})}catch{face=null}
+}
+async function camOn(){
+  audio();
+  if(window.claude){say('หน้านี้เปิดกล้องจับมือไม่ได้ ต้องเปิดจากลิงก์เว็บของตัวเองใน Safari ตอนนี้แตะเลือกคอร์ดแล้วลากนิ้วผ่านสายได้เลย',9000);return}
+  if(!navigator.mediaDevices?.getUserMedia){say('เบราว์เซอร์นี้เปิดกล้องไม่ได้ ต้องเปิดผ่านลิงก์ https ใน Safari หรือ Chrome',9000);return}
+  $('cam').disabled=true; say('กำลังขอเปิดกล้อง');
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}}});
+    video.srcObject=stream; await video.play(); $('stage').classList.add('live');
+    if(!hand){say('กำลังโหลดตัวจับมือ ครั้งแรกประมาณ 20 MB');await loadModels()}
+    L.cam=true; $('cam').textContent='ปิดกล้อง'; say('ถอยให้เห็นมือทั้งสองข้าง มือซ้ายชูคอร์ด มือขวาปัดผ่านสาย',6000); bg=null; next();
+  }catch(e){
+    camOff(); say(e.name==='NotAllowedError'?'กล้องถูกปิดไว้ อนุญาตกล้องให้เว็บนี้ในการตั้งค่า Safari แล้วกดเปิดกล้องอีกครั้ง':e.name==='NotFoundError'?'ไม่พบกล้องในเครื่องนี้':'โหลดตัวจับมือไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วกดเปิดกล้องอีกครั้ง',9000); console.error(e);
+  }
+  $('cam').disabled=false;
+}
+function camOff(){stream?.getTracks().forEach(t=>t.stop());stream=null;L.cam=false;L.hands=L.pick=null;L.handDead=L.handPm=false;camStrum.lift();$('stage').classList.remove('live');$('cam').textContent='เปิดกล้อง';bg=null;say('');paint()}
+const next=()=>{if(!L.cam)return;video.requestVideoFrameCallback?video.requestVideoFrameCallback(track):requestAnimationFrame(track)};
+let lastVT=-1;
+function track(){
+  if(!L.cam)return;
+  try{
+    if(video.currentTime!==lastVT){lastVT=video.currentTime;const t=performance.now(), r=hand.detectForVideo(video,t);
+      const vw=video.videoWidth,vh=video.videoHeight,k=Math.max(W/vw,H/vh);
+      onHands(r.landmarks.map((lm,i)=>({w:r.worldLandmarks[i],s:lm.map(p=>({x:W/2-(p.x-.5)*vw*k,y:H/2+(p.y-.5)*vh*k}))})),t);
+      if(face&&S.face&&frame++%6===0){const d=face.detectForVideo(video,t).detections[0];if(d)onFace(d.keypoints);else G.head=0}}
+  }catch(e){console.error(e)}
+  next();
+}
+
+/* ---------- วาดกีตาร์ ---------- */
+const cv=$('cv'),cx=cv.getContext('2d'); let bg=null,dpr=1; const NF=15;
+const fx=x=>S.lefty?W-x:x, NUT=()=>W*.045, END=()=>W*.57;
+const fretX=f=>NUT()+(1-2**(-f/12))/(1-2**(-NF/12))*(END()-NUT());
+const fretAt=x=>{const u=clamp((fx(x)-NUT())/(END()-NUT()),0,1);return -12*Math.log2(1-u*(1-2**(-NF/12)))};
+function size(){const r=$('stage').getBoundingClientRect();W=r.width||300;H=r.height||300;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;bg=null}
+function guitar(){
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const c=bg.getContext('2d');c.scale(dpr,dpr);
+  if(S.lefty){c.translate(W,0);c.scale(-1,1)}
+  const y0=strY(0),y5=strY(5),g=strY(1)-y0,mid=(y0+y5)/2,nh=(y5-y0)+g*1.5,live=L.cam,hx=W*.765,hr=Math.min(nh*.72,W*.2);
+  if(!live){
+    const s=c.createLinearGradient(W*.42,0,W,0);s.addColorStop(0,'#b5602f');s.addColorStop(.18,'#dca365');s.addColorStop(1,'#ecc590');
+    c.beginPath();c.ellipse(W*.98,mid,W*.56,Math.max(H*.62,nh*1.3),0,0,7);c.fillStyle='#2a0c0d';c.fill();
+    c.beginPath();c.ellipse(W*.98,mid,W*.548,Math.max(H*.62,nh*1.3)-8,0,0,7);c.fillStyle=s;c.fill();c.save();c.clip();
+    c.strokeStyle='#a8662f';for(let y=-4,i=0;y<H;i++,y+=5+3*Math.sin(i*1.7)){c.globalAlpha=.1+.09*Math.sin(i*2.3);c.beginPath();c.moveTo(W*.4,y);c.bezierCurveTo(W*.6,y+2,W*.8,y-2,W,y+1);c.stroke()}
+    c.globalAlpha=1;c.beginPath();c.ellipse(hx+hr*.35,mid+hr*1.32,hr*1.1,hr*.72,.35,0,7);c.fillStyle='#5d2114';c.fill();c.restore();
+  }
+  c.globalAlpha=live?.5:1;
+  if(!live){c.beginPath();c.arc(hx,mid,hr,0,7);c.fillStyle='#1c0708';c.fill()}
+  for(const [r,w,col] of [[1.05,3,'#2a0c0d'],[1.13,6,'#5fd6c4'],[1.21,3,'#c4382f'],[1.27,2,'#2a0c0d']]){c.beginPath();c.arc(hx,mid,hr*r,0,7);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+  if(!live){c.fillStyle='#3a1412';c.beginPath();c.roundRect(W*.965,mid-nh*.62,W*.06,nh*1.24,6);c.fill()}
+  c.globalAlpha=live?.55:1;c.fillStyle='#38170f';c.fillRect(0,mid-nh/2,END()+4,nh);c.fillStyle='#1c0708';c.fillRect(0,mid-nh/2,NUT()-5,nh);
+  c.fillStyle='#fff3e6';c.fillRect(NUT()-5,mid-nh/2,5,nh);
+  c.strokeStyle='#d8c9b4';for(let f=1;f<=NF;f++){c.lineWidth=f===12?2.4:1.6;c.beginPath();c.moveTo(fretX(f),mid-nh/2);c.lineTo(fretX(f),mid+nh/2);c.stroke()}
+  c.fillStyle='#e9dccb';for(const f of [3,5,7,9,12,15]){const x=(fretX(f)+fretX(f-1))/2;for(const y of f===12?[mid-g,mid+g]:[mid]){c.beginPath();c.arc(x,y,Math.min(3.6,g*.2),0,7);c.fill()}}
+}
+function draw(){
+  if(!bg)guitar(); cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.drawImage(bg,0,0);cx.scale(dpr,dpr);
+  const now=performance.now(),y0=strY(0),g=strY(1)-y0,end=W*.975;
+  // คาโป
+  if(S.capo){const x=fretX(S.capo)-(fretX(S.capo)-fretX(S.capo-1))*.38;cx.fillStyle='#5fd6c4';cx.beginPath();cx.roundRect(fx(x)-6,y0-g*1.05,12,g*7.1,6);cx.fill();cx.fillStyle='#23080b';cx.beginPath();cx.roundRect(fx(x)-2,y0-g*.5,4,g*6,2);cx.fill()}
+  // สาย
+  for(let i=0;i<6;i++){const y=strY(i),a=L.amp[i]*Math.min(9,g*.33),x0=fretX(S.capo);L.amp[i]*=.955;
+    cx.strokeStyle=i<3?'#d9a860':'#f4f1ea';cx.lineWidth=[3.2,2.7,2.2,1.8,1.4,1.1][i];
+    cx.beginPath();cx.moveTo(fx(0),y);cx.lineTo(fx(x0),y);
+    if(a<.25)cx.lineTo(fx(end),y);else for(let k=1;k<=24;k++)cx.lineTo(fx(x0+(end-x0)*k/24),y+Math.sin(k/24*Math.PI)*a*Math.sin(now*.09+i));
+    cx.stroke()}
+  const dot=(f,i,col,txt)=>{const a=f+S.capo;if(a>NF)return;const x=fx((fretX(a)+fretX(a-1))/2),r=Math.min(g*.42,11);cx.fillStyle=col;cx.beginPath();cx.arc(x,strY(i),r,0,7);cx.fill();if(txt&&r>7){cx.fillStyle='#23080b';cx.font='600 11px Anuphan,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(txt,x,strY(i)+.5)}};
+  if(S.mode==='solo'){
+    for(let i=0;i<6;i++)for(let f=1;f+S.capo<=NF;f++){const d=((TUN[S.tuning][i]+f-S.key)%12+12)%12;if(relScale().includes(d)){cx.globalAlpha=.55;dot(f,i,d?'#eac9b8':'#e8604f')}}
+    cx.globalAlpha=1;for(let i=0;i<6;i++){const f=soloFret(i);if(f>0)dot(f,i,'#5fd6c4',NOTE[midiOf(i,f)%12])}
+  }else{
+    const {f,barre}=cur,dm=isDead();cx.globalAlpha=dm?.3:1;
+    if(barre&&barre+S.capo<=NF){const on=f.map((v,i)=>v===barre?i:-1).filter(i=>i>=0);if(on.length>1){const x=fx((fretX(barre+S.capo)+fretX(barre+S.capo-1))/2),r=Math.min(g*.42,11);cx.fillStyle='#5fd6c4';cx.beginPath();cx.roundRect(x-r,strY(on[0])-r,r*2,strY(on[on.length-1])-strY(on[0])+r*2,r);cx.fill()}}
+    f.forEach((v,i)=>{if(v>0)dot(v,i,'#5fd6c4',NOTE[midiOf(i,v)%12]);else{cx.fillStyle=v<0?'#ff8a78':'#fff3e6';cx.font='600 13px Anuphan,sans-serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(v<0?'×':'○',fx(NUT()*.42),strY(i))}});cx.globalAlpha=1;
+  }
+  if(L.cam&&S.mode==='chord'){cx.setLineDash([8,7]);cx.strokeStyle=G.sharp?'#5fd6c4':'#fff3e6';cx.lineWidth=2;cx.beginPath();cx.moveTo(fx(0),H*.33);cx.lineTo(fx(W*.45),H*.33);cx.stroke();cx.setLineDash([]);cx.fillStyle=cx.strokeStyle;cx.font='500 15px Mitr,sans-serif';cx.textAlign=S.lefty?'left':'right';cx.textBaseline='bottom';cx.fillText('เหนือเส้นนี้ = #',fx(W*.45),H*.33-4)}
+  if(L.hands){const B=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];L.hands.forEach((h,k)=>{if(!h)return;cx.strokeStyle=k?'#ffd9a0':'#5fd6c4';cx.lineWidth=3;cx.lineJoin='round';for(const l of B){cx.beginPath();l.forEach((p,j)=>j?cx.lineTo(h.s[p].x,h.s[p].y):cx.moveTo(h.s[p].x,h.s[p].y));cx.stroke()}})}
+  if(L.pick){const {x,y}=L.pick;cx.fillStyle=isPm()?'#ff8a78':'#fff3e6';cx.strokeStyle='#23080b';cx.lineWidth=2;cx.beginPath();cx.moveTo(x,y+15);cx.quadraticCurveTo(x-20,y-8,x-9,y-12);cx.quadraticCurveTo(x,y-15,x+9,y-12);cx.quadraticCurveTo(x+20,y-8,x,y+15);cx.fill();cx.stroke()}
+  requestAnimationFrame(draw);
+}
+
+/* ---------- หน้าจอ ---------- */
+const chordName=(p,q)=>NOTE[p%12]+QUAL[q][0];
+function paint(){
+  const solo=S.mode==='solo',off=S.capo+(TUN[S.tuning][5]-64);$('app').className=(solo?'solo ':'')+(S.lefty?'flip':'');
+  if(solo){$('nm').textContent=NOTE[S.key]+' '+SCALE[S.scale][0];$('nm').style.fontSize='24px';$('sub').textContent=L.cam?`มืออยู่ช่อง ${L.pos}, นิ้วที่ ${L.n}`:'แตะที่คอเพื่อเล่นทีละโน้ต'}
+  else{$('nm').style.fontSize='';$('nm').textContent=isDead()?'ตีบอด':chordName(pc(),S.q);$('sub').textContent=(off?`เสียงจริง ${chordName((pc()+off+12)%12,S.q)}`:'นิ้วบนคอ')+' · '+cur.f.map(v=>v<0?'×':v).join(' ')}
+  $('capoT').textContent=S.capo?`คาโป\nช่อง ${S.capo}`:'คาโป\nไม่ใส่';
+  for(const b of $('mode').children)b.setAttribute('aria-pressed',b.dataset.v===S.mode);
+  for(const b of $('tone').children)b.setAttribute('aria-pressed',b.dataset.v===S.tone);
+  $('pm').setAttribute('aria-pressed',isPm());$('dead').setAttribute('aria-pressed',isDead());
+  for(const b of $('roots').children)b.setAttribute('aria-pressed',b.dataset.k!=null?+b.dataset.k===S.key:b.dataset.r==='#'?S.sharp:b.dataset.r===S.root);
+  for(const b of $('quals').children)b.setAttribute('aria-pressed',(b.dataset.s||b.dataset.q)===(b.dataset.s?S.scale:S.q));
+}
+function rows(){
+  if(S.mode==='solo'){
+    $('roots').innerHTML=NOTE.map((n,i)=>`<button data-k="${i}" style="font-size:15px">${n}</button>`).join('');
+    $('quals').innerHTML=Object.entries(SCALE).map(([k,v])=>`<button data-s="${k}" style="font-size:13px">${v[0]}</button>`).join('');
+  }else{
+    $('roots').innerHTML=Object.keys(S.map).map(r=>`<button data-r="${r}">${handSVG(S.map[r])}${r}</button>`).join('')+'<button data-r="#" aria-label="ชาร์ป"><span style="font-size:24px">#</span></button>';
+    $('quals').innerHTML=QL.map(q=>`<button data-q="${q}" style="font-size:14px">${QUAL[q][0]||'maj'}</button>`).join('');
+  }
+  $('signs').innerHTML=Object.keys(S.map).map(r=>`<div>${handSVG(S.map[r])}<b>${r}</b><select id="map${r}" data-r="${r}" aria-label="ท่าของคอร์ด ${r}">${Object.entries(SIGN).map(([k,v])=>`<option value="${k}"${S.map[r]===k?' selected':''}>${v}</option>`).join('')}</select></div>`).join('');
+  paint();
+}
+const headSVG=r=>`<svg viewBox="0 0 100 100" aria-hidden="true"><g transform="rotate(${r} 50 88)"><rect x="41" y="66" width="18" height="24" fill="currentColor" opacity=".55"/><ellipse cx="50" cy="44" rx="24" ry="29" fill="currentColor"/><g fill="#541a20"><circle cx="41" cy="42" r="3.4"/><circle cx="59" cy="42" r="3.4"/><path d="M41 55q9 8 18 0" fill="none" stroke="#541a20" stroke-width="3" stroke-linecap="round"/></g></g></svg>`;
+$('mods').innerHTML=[[handSVG('01110',-26),'เอียงออก','เป็นไมเนอร์ เช่น C เป็น Cm'],[handSVG('01110',26),'เอียงเข้า','เป็นคอร์ด 7 เช่น C เป็น C7'],[`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M8 66H92" stroke="#5fd6c4" stroke-width="3" stroke-dasharray="8 6"/><path d="M50 92V74M42 82l8-9 8 9" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/><g transform="translate(22 0) scale(.56)">${handSVG('01110').replace(/<\/?svg[^>]*>/g,'')}</g></svg>`,'ยกสูงกว่าเส้น','เติม # เช่น C เป็น C#'],[handSVG('00000'),'กำมือ','หยุดเสียง หรือตีบอด'],[headSVG(20),'หัวเอียงขวา','ตรงเป็น maj7, ออกเป็น m7, เข้าเป็น sus4'],[headSVG(-20),'หัวเอียงซ้าย','ตรงเป็น add9, ออกเป็น dim, เข้าเป็น sus2']].map(([s,b,p])=>`<div>${s}<b style="font-size:19px">${b}</b><p>${p}</p></div>`).join('');
+
+const tap=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b){audio();fn(b)}});
+$('roots').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b)rootTap(b)});
+$('quals').addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(b)qualTap(b)});
+for(const [id,fn] of [['roots',rootTap],['quals',qualTap]])$(id).addEventListener('click',e=>{audio();if(e.detail===0){const b=e.target.closest('button');if(b)fn(b)}});
+function rootTap(b){if(b.dataset.k!=null){S.key=+b.dataset.k;save();paint()}else if(b.dataset.r==='#')setChord({sharp:!S.sharp});else setChord({root:b.dataset.r})}
+function qualTap(b){if(b.dataset.s){S.scale=b.dataset.s;save();paint()}else setChord({q:b.dataset.q})}
+tap('mode',b=>{S.mode=b.dataset.v;L.handDead=false;rows()});
+tap('tone',b=>{S.tone=b.dataset.v;stopAll();warm();save();paint()});
+tap('capo',b=>{S.capo=clamp(S.capo+ +b.dataset.d,0,9);stopAll();warm();save();paint()});
+$('pm').onclick=()=>{audio();L.pm=!L.pm;paint()};$('dead').onclick=()=>{audio();L.dead=!L.dead;if(L.dead)stopAll();paint()};
+$('cam').onclick=()=>L.cam?camOff():camOn();
+$('signs').addEventListener('change',e=>{const r=e.target.dataset.r,v=e.target.value,o=Object.keys(S.map).find(k=>S.map[k]===v);if(o)S.map[o]=S.map[r];S.map[r]=v;save();rows()});
+$('tuning').value=S.tuning;$('tuning').onchange=e=>{S.tuning=e.target.value;stopAll();setChord({})};
+$('beat').value=S.beat;$('beat').onchange=e=>{S.beat=e.target.value;save()};
+for(const id of ['vol','rev','bpm','sy','sg','tilt','lead']){$(id).value=S[id];$(id).oninput=e=>{S[id]=+e.target.value;if(ac){master.gain.value=S.vol;wet.gain.value=S.rev}$('bpmT').textContent=S.bpm;if(id==='sy'||id==='sg')bg=null;save()}}
+$('bpmT').textContent=S.bpm;
+for(const id of ['face','lefty']){$(id).checked=S[id];$(id).onchange=e=>{S[id]=e.target.checked;G.head=0;bg=null;save();paint()}}
+$('zero').onclick=()=>{if(!L.cam){say('เปิดกล้องก่อน แล้วกดปุ่มนี้อีกครั้ง',4000)}else{G.zs=[];G.zeroAt=performance.now()+3500;say('ชูมือซ้ายตรง ๆ ค้างไว้')}$('stage').scrollIntoView({block:'center'})};
+
+/* แตะและลากบนสาย */
+const ptr=new Map(), local=e=>{const r=$('stage').getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+const touchDown=()=>{audio();$('msg').textContent&&!L.cam&&say('')};
+$('strum').addEventListener('pointerdown',e=>{e.preventDefault();touchDown();try{$('strum').setPointerCapture(e.pointerId)}catch{}const s=new Strummer(),{y}=local(e);s.feed(y,e.timeStamp);
+  const i=[0,1,2,3,4,5].find(i=>Math.abs(strY(i)-y)<(strY(1)-strY(0))*.45); s.tap=i; s.y0=y; ptr.set(e.pointerId,s)});
+$('strum').addEventListener('pointermove',e=>{const s=ptr.get(e.pointerId);if(!s)return;for(const v of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]){const {y}=local(v);if(Math.abs(y-s.y0)>6)s.tap=null;if(s.t!==null&&v.timeStamp-s.t>260)s.t=v.timeStamp-60;s.feed(y,v.timeStamp)}});
+for(const n of ['pointerup','pointercancel'])$('strum').addEventListener(n,e=>{const s=ptr.get(e.pointerId);if(s&&s.tap!=null&&n==='pointerup')cross(s.tap,true,.6,0);ptr.delete(e.pointerId)});
+const nk=new Map();
+const nkAt=p=>{const i=[0,1,2,3,4,5].reduce((a,b)=>Math.abs(strY(b)-p.y)<Math.abs(strY(a)-p.y)?b:a);return{i,f:clamp(Math.ceil(fretAt(p.x))-S.capo,0,NF-S.capo)}};
+$('neck').addEventListener('pointerdown',e=>{if(S.mode!=='solo')return;e.preventDefault();touchDown();try{$('neck').setPointerCapture(e.pointerId)}catch{}const p=local(e),{i,f}=nkAt(p);pluck(i,midiOf(i,f),.75,0,isPm()?'pm':'');L.pos=f;L.n=1;nk.set(e.pointerId,{i,y:p.y});paint()});
+$('neck').addEventListener('pointermove',e=>{const o=nk.get(e.pointerId);if(!o)return;const p=local(e),f=nkAt(p).f,b=clamp((Math.abs(p.y-o.y)-8)/28,0,2);retune(o.i,midiOf(o.i,f)+b,.01)});
+for(const n of ['pointerup','pointercancel'])$('neck').addEventListener(n,e=>nk.delete(e.pointerId));
+addEventListener('keydown',e=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='checkbox'||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+  const k=e.key.toUpperCase(); if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();audio();const d=e.key==='ArrowDown';(d?[0,1,2,3,4,5]:[5,4,3,2,1,0]).forEach((i,n)=>cross(i,d,.72,n*.011))}
+  else if(ROOT[k]!=null&&S.mode==='chord')setChord({root:k}); else if((k==='S'||k==='#')&&S.mode==='chord')setChord({sharp:!S.sharp}); else if(k==='M'){L.pm=!L.pm;paint()} else if(/^[1-9]$/.test(k)&&S.mode==='chord')setChord({q:QL[k-1]});
+});
+
+/* ---------- กลอง ---------- */
+let drumI=0,nextT=0,step=0,nz;
+const BEAT={pop:{n:8,k:[0,4,5],s:[2,6],h:[0,1,2,3,4,5,6,7]},ballad:{n:8,k:[0,5],s:[4],h:[0,2,4,6]},waltz:{n:6,k:[0],s:[2,4],h:[0,2,4]},click:{n:8,c:[0,2,4,6]}};
+function hit(kind,at,v=1){
+  const g=ac.createGain();g.connect(master);
+  if(kind==='k'||kind==='c'){const o=ac.createOscillator();o.frequency.setValueAtTime(kind==='k'?130:v>1?1500:1000,at);if(kind==='k')o.frequency.exponentialRampToValueAtTime(45,at+.12);g.gain.setValueAtTime(kind==='k'?.75:.22,at);g.gain.exponentialRampToValueAtTime(.001,at+(kind==='k'?.28:.05));o.connect(g);o.start(at);o.stop(at+.3);return}
+  if(!nz){nz=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=nz.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  const s=ac.createBufferSource();s.buffer=nz;g.gain.setValueAtTime(kind==='s'?.26:.07,at);g.gain.exponentialRampToValueAtTime(.001,at+(kind==='s'?.16:.045));chain(s,node(kind==='s'?'bandpass':'highpass',[kind==='s'?1900:7500]),g);s.start(at);
+}
+$('drum').onclick=()=>{audio();if(drumI){clearInterval(drumI);drumI=0}else{step=0;nextT=ac.currentTime+.1;drumI=setInterval(()=>{const b=BEAT[S.beat];if(nextT<ac.currentTime-.5)nextT=ac.currentTime+.05;while(nextT<ac.currentTime+.12){const i=step%b.n;for(const k of 'kshc')if(b[k]?.includes(i))hit(k,nextT,i?1:1.5);step=i+1;nextT+=30/S.bpm}},25)}
+  $('drum').setAttribute('aria-pressed',!!drumI);$('drum').textContent=drumI?'หยุดกลอง':'เริ่มกลอง'};
+
+/* ---------- ฝึกเปลี่ยนคอร์ด ---------- */
+let coach=null; const reQ=/^([A-G])(#|b)?(maj7|m7|sus4|sus2|add9|dim|m|7)?$/;
+function parseChord(s){const m=reQ.exec(s);return m&&{p:(ROOT[m[1]]+(m[2]==='#'?1:m[2]==='b'?11:0))%12,q:m[3]||'maj'}}
+$('prog').innerHTML=['C G Am F','G D Em C','C Am F G','Am F C G','D A Bm G','E A B7'].map(p=>`<button data-v="${p}">${p}</button>`).join('');
+$('progT').value=S.prog;$('progT').oninput=e=>{S.prog=e.target.value;save()};
+tap('prog',b=>{S.prog=$('progT').value=b.dataset.v;save();startCoach()});
+$('coachB').onclick=()=>{audio();if(coach){coach=null;showCoach()}else startCoach()};
+function startCoach(){const l=S.prog.trim().split(/[\s,|-]+/).map(parseChord).filter(Boolean);if(!l.length){say('พิมพ์ชื่อคอร์ดเช่น C G Am F',4000);return}coach={l,i:0,n:0};if(S.mode!=='chord'){S.mode='chord';rows()}showCoach();$('stage').scrollIntoView({block:'center'})}
+function showCoach(){$('coachB').setAttribute('aria-pressed',!!coach);$('coachB').textContent=coach?'หยุดฝึก':'เริ่มฝึก';const c=$('coach');c.textContent='';if(!coach)return;const a=coach.l[coach.i],b=coach.l[(coach.i+1)%coach.l.length],e=document.createElement('b');e.textContent=chordName(a.p,a.q);c.append(`ตีอีก ${4-coach.n} ครั้ง`,e,`ต่อไป ${chordName(b.p,b.q)}`)}
+function coachHit(){if(!coach)return;const a=coach.l[coach.i];if(a.p!==pc()||a.q!==S.q)return;if(++coach.n>=4){coach.n=0;coach.i=(coach.i+1)%coach.l.length}showCoach()}
+
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(L.cam)camOff();if(drumI)$('drum').click()}else if(ac)ac.resume()});
+const ro=new ResizeObserver(size);ro.observe($('stage'));
+size();rows();draw();say('แตะเลือกคอร์ดด้านล่าง แล้วลากนิ้วผ่านสายในวงโพรงเสียง');
+window.GT={S,L,G,log,shape,NOTE,QUAL,QL,TUN,ks,TONE,strY,onHands,onFace,setChord,soloFret,midiOf,rows,paint,dim:()=>({W,H}),coach:()=>coach};
+}
+</script>
+</body>
+</html>
